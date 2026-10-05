@@ -65,7 +65,7 @@ class WebMapApp {
     this.mapManager.getActiveMap().flyToBounds(bounds, {
       paddingTopLeft: [520, 0],
       paddingBottomRight: [0, 0],
-      maxZoom: 14,
+      maxZoom: 30,
     });
     // open the infotab
     this.uiManager.openPalaceDetail(props);
@@ -145,103 +145,10 @@ class MapManager {
     ];
 
     //base map painting rules
-    this.darkPaintRules = [
-      {
-        dataLayer: "land",
-        symbolizer: new protomapsL.PolygonSymbolizer({ fill: "#000" }),
-      },
-      {
-        dataLayer: "lakes",
-        symbolizer: new protomapsL.PolygonSymbolizer({ fill: "#0a0e14" }),
-      },
-      {
-        dataLayer: "river",
-        filter: (zoom, feature) => {
-          console.log("zoom:", zoom, "props:", feature.props);
-          return zoom >= feature.props.min_zoom;
-        },
-        symbolizer: new protomapsL.LineSymbolizer({
-          color: "#1e3a4a",
-          width: 0.5,
-        }),
-      },
-      {
-        dataLayer: "boundary",
-        symbolizer: new protomapsL.LineSymbolizer({
-          color: "#3a4250",
-          width: 0.8,
-        }),
-      },
-      {
-        dataLayer: "road",
-        filter: (zoom, feature) => {
-          const sr = feature.props.scalerank;
-          if (zoom < 5) return sr <= 1;
-          if (zoom < 6) return sr <= 3;
-          if (zoom < 7) return sr <= 5;
-          if (zoom < 8) return sr <= 7;
-          if (zoom < 9) return sr <= 9;
-          return true;
-        },
-        symbolizer: new protomapsL.LineSymbolizer({
-          color: "#5b5b5f",
-          width: 0.6,
-        }),
-      },
-      {
-        dataLayer: "railroad",
-        filter: (zoom, feature) => {
-          return zoom >= feature.props.min_zoom;
-        },
-        symbolizer: new protomapsL.LineSymbolizer({
-          color: "#33373d",
-          width: 0.4,
-          dash: [2, 2],
-        }),
-      },
-    ];
+    const { paintRules, labelRules } = dreamPalaceStyle(protomapsL);
+    this.darkPaintRules = paintRules;
+    this.labelRules = labelRules;
   }
-
-  // basemap label rules
-  labelRules = [
-    {
-      dataLayer: "country",
-      filter: (zoom, feature) => {
-        const sr = feature.props.scalerank;
-        if (zoom < 5) return sr <= 1;
-        if (zoom < 8) return sr <= 2;
-        return true;
-      },
-      symbolizer: new protomapsL.CenteredTextSymbolizer({
-        labelProps: ["name"],
-        fill: "#c8ccd4",
-        halo: "#0a0e14",
-        haloRadius: 1.5,
-        font: '400 13px "avenir", sans-serif',
-        maxLineChars: 100,
-      }),
-    },
-    {
-      dataLayer: "place",
-      filter: (zoom, feature) => {
-        const sr = feature.props.SCALERANK;
-        if (zoom < 5) return sr < 0;
-        if (zoom < 6) return sr <= 2;
-        if (zoom < 7) return sr <= 5;
-        if (zoom < 8) return sr <= 7;
-        if (zoom < 9) return sr <= 9;
-        return true;
-      },
-      symbolizer: new protomapsL.CenteredTextSymbolizer({
-        labelProps: ["NAME"],
-        fill: "#c8ccd4",
-        halo: "#141a22",
-        haloRadius: 1.5,
-        font: '400 11px "avenir", sans-serif',
-        maxLineChars: 100,
-      }),
-    },
-  ];
 
   buildCRS() {
     const xOffset = 0; // 右移 20万
@@ -347,7 +254,7 @@ class MapManager {
       center,
       zoom: Math.max(zoom, 4),
       minZoom: 2,
-      maxZoom: 20,
+      maxZoom: 30,
       scrollWheelZoom: true,
       doubleClickZoom: true,
       zoomSnap: 1,
@@ -358,11 +265,11 @@ class MapManager {
 
     protomapsL
       .leafletLayer({
-        url: "https://pub-c8ae9342f45745e98d29045b2c73cebe.r2.dev/world-dark.pmtiles",
+        url: "https://tiles.dreampalaces.co/20260930.pmtiles",
         paintRules: this.darkPaintRules,
         labelRules: this.labelRules,
-        maxDataZoom: 8,
-        attribution: "&copy; Natural Earth &copy; Protomaps",
+        maxDataZoom: 40,
+        attribution: "© OpenStreetMap · Protomaps",
       })
       .addTo(this.mapWgs);
 
