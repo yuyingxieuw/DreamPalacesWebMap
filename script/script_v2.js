@@ -8,11 +8,14 @@
  * ---------
  *   new WebMapApp()        -> managers constructed, nothing touches the DOM
  *   app.initialize()
- *     1. load      : palace data + area info fetched in parallel (once)
- *     2. build     : Spilhaus map, tiles, country outlines, palace dots
- *     3. bind      : every DOM listener is attached exactly ONCE, all with
+ *     1. build     : Spilhaus map, tiles, country outlines (no API wait)
+ *     2. bind      : every DOM listener is attached exactly ONCE, all with
  *                    the app-wide AbortSignal
- *     4. route     : deep link (?cinema=slug) -> WGS, otherwise Spilhaus
+ *     3. data      : API data loads in the background; a localStorage copy
+ *                    from the last visit renders instantly, the network copy
+ *                    replaces it (app.onDataUpdate) only if it changed
+ *     4. route     : Spilhaus shown immediately; a deep link (?cinema=slug)
+ *                    waits only for the palace data, then flies to WGS
  *   app.setProjection(mode)  (called by MapManager.activate)
  *     -> managers are notified in a fixed order, then window events fire
  *   app.destroy()          -> aborts all listeners, removes both maps
@@ -128,6 +131,32 @@ async function fetchJson(url, options) {
   return res.json();
 }
 
+// localStorage cache for API responses (stale-while-revalidate).
+// Bump the version to invalidate every visitor's cache.
+const CACHE_PREFIX = "dreampalaces:v2:";
+
+function readCache(key) {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    return raw ? { raw, data: JSON.parse(raw) } : null;
+  } catch {
+    return null; // private mode, blocked storage, corrupt entry
+  }
+}
+
+function writeCache(key, raw) {
+  try {
+    localStorage.setItem(CACHE_PREFIX + key, raw);
+  } catch {
+    // quota exceeded / storage blocked: caching is best-effort
+  }
+}
+
+const whenIdle = (fn) =>
+  "requestIdleCallback" in window
+    ? requestIdleCallback(fn, { timeout: 3000 })
+    : setTimeout(fn, 1500);
+
 const $ = (selector) => document.querySelector(selector);
 
 // ---------------------------------------------------------------------------
@@ -149,24 +178,38 @@ class WebMapApp {
   }
 
   async initialize() {
-    // 1. load
-    await this.dataManager.load();
-
-    // 2. build Spilhaus (the landing projection)
+    // 1. build Spilhaus right away — it needs no API data
     this.mapManager.buildSpilhaus();
 
-    // 3. bind DOM once
+    // 2. bind DOM once
     this.uiManager.init();
     this.timelineManager.init();
     this.layerManager.init();
 
-    // 4. route
-    const slug = parseCinemaSlugFromUrl();
-    const feature = slug ? this.dataManager.findFeatureBySlug(slug) : null;
-    if (slug && !feature) console.warn(`[DeepLink] No cinema for slug "${slug}"`);
+    // 3. start data loading in the background (cached copy shows instantly)
+    this.dataManager.start();
+    this.mapManager.activate("spilhaus");
 
+    // warm up the WGS country outlines while the user looks at Spilhaus
+    whenIdle(() => this.layerManager.prefetchCountryData());
+
+    // 4. deep link: the only path that has to wait for palace data
+    const slug = parseCinemaSlugFromUrl();
+    if (!slug) return;
+    await this.dataManager.ready.wgs;
+    const feature = this.dataManager.findFeatureBySlug(slug);
     if (feature) this.focusCinema(feature);
-    else this.mapManager.activate("spilhaus");
+    else console.warn(`[DeepLink] No cinema for slug "${slug}"`);
+  }
+
+  /** Called whenever a dataset arrives (from cache or network). */
+  onDataUpdate(key) {
+    if (key === "wgs") {
+      this.uiManager.populateDropdowns(this.dataManager.geojson_wgs);
+      this.layerManager.loadPalacePoints();
+    } else if (key === "spil") {
+      this.mapManager.setSpilhausPalace(this.dataManager.geojson_spil);
+    }
   }
 
   /**
@@ -254,7 +297,7 @@ class MapManager {
     this._createSpilhaus();
     this._addSpilhausTiles();
     this._loadSpilhausCountries(); // async, fire-and-forget
-    this._loadSpilhausPalace();
+    this._createSpilhausPalacePane(); // dots are added when data arrives
     this._bindSpilhausShift();
   }
 
@@ -349,9 +392,9 @@ class MapManager {
 
     const loadOne = async (key) => {
       try {
-        const geojson = await fetchJson(`static/${key}.geojson`, {
-          cache: "no-cache",
-        });
+        // default HTTP caching (v1 forced "no-cache", re-validating ~5 MB
+        // of outlines on every visit)
+        const geojson = await fetchJson(`static/${key}.geojson`);
         if (geojson.crs) delete geojson.crs;
 
         const polyLayer = L.geoJSON(geojson, {
@@ -390,25 +433,28 @@ class MapManager {
     await Promise.all(SPILHAUS_COUNTRY_FILES.map(loadOne));
   }
 
-  _loadSpilhausPalace() {
+  _createSpilhausPalacePane() {
+    const pointPane = this.mapSpilhaus.createPane("pointPane");
+    pointPane.style.zIndex = 700;
+    pointPane.style.pointerEvents = "none";
+  }
+
+  /** (Re)draw the Spilhaus palace dots; safe to call on every data update. */
+  setSpilhausPalace(data) {
+    if (!this.mapSpilhaus) return;
     const polygonYOffset = 1990000;
+    const pointStyle = {
+      radius: 1,
+      fillColor: "#ffffff",
+      fillOpacity: 0.9,
+      color: "#0044d8ff",
+      weight: 0.5,
+      opacity: 0.3,
+      className: "palace-spilhaus-point dream-star fade-point",
+    };
     try {
-      this.mapSpilhaus.createPane("pointPane");
-      const pointPane = this.mapSpilhaus.getPane("pointPane");
-      pointPane.style.zIndex = 700;
-      pointPane.style.pointerEvents = "none";
-
-      const pointStyle = {
-        radius: 1,
-        fillColor: "#ffffff",
-        fillOpacity: 0.9,
-        color: "#0044d8ff",
-        weight: 0.5,
-        opacity: 0.3,
-        className: "palace-spilhaus-point dream-star fade-point",
-      };
-
-      this.palaceSpil = L.geoJSON(this.app.dataManager.geojson_spil, {
+      if (this.palaceSpil) this.mapSpilhaus.removeLayer(this.palaceSpil);
+      this.palaceSpil = L.geoJSON(data, {
         coordsToLatLng: (c) => L.latLng(c[1] - polygonYOffset, c[0]),
         pane: "pointPane",
         pointToLayer: (feature, latlng) => L.circleMarker(latlng, pointStyle),
@@ -561,24 +607,59 @@ class DataManager {
     this.geojson_spil = EMPTY_FC;
     this.areaInfo = {};
     this.deepLinkFeature = null; // if set, filterData() returns only this
+    // promises that resolve when each dataset is first available
+    this.ready = { wgs: null, spil: null, areaInfo: null };
   }
 
-  async load() {
-    const [wgs, spil, areaInfo] = await Promise.allSettled([
-      fetchJson(`${API_BASE}/palaces_wgs.geojson`),
-      fetchJson(`${API_BASE}/palaces_spil.geojson`),
-      fetchJson("static/area_info.json"),
-    ]);
+  /** Kick off all requests in parallel; does not block rendering. */
+  start() {
+    const isFC = (d) => Array.isArray(d?.features);
+    this.ready.wgs = this._loadCached("wgs", `${API_BASE}/palaces_wgs.geojson`, isFC);
+    this.ready.spil = this._loadCached("spil", `${API_BASE}/palaces_spil.geojson`, isFC);
+    this.ready.areaInfo = fetchJson("static/area_info.json")
+      .then((d) => (this.areaInfo = d || {}))
+      .catch((err) => console.error("Failed to load area info", err));
+  }
 
-    if (wgs.status === "fulfilled" && Array.isArray(wgs.value?.features)) {
-      this.geojson_wgs = wgs.value;
-    } else console.error("Failed to fetch geojson_wgs data", wgs.reason);
+  /**
+   * Stale-while-revalidate: a cached copy (from a previous visit) is used
+   * immediately; the network copy replaces it when it arrives, and only
+   * triggers a re-render if it actually changed.
+   */
+  _loadCached(key, url, isValid) {
+    const cached = readCache(key);
+    const hasCache = cached && isValid(cached.data);
 
-    if (spil.status === "fulfilled") this.geojson_spil = spil.value;
-    else console.error("Failed to fetch geojson_spil data", spil.reason);
+    const network = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+        return res.text();
+      })
+      .then((raw) => {
+        const data = JSON.parse(raw);
+        if (!isValid(data)) throw new Error(`Unexpected payload for ${key}`);
+        writeCache(key, raw);
+        if (!hasCache || cached.raw !== raw) this._set(key, data);
+        return data;
+      });
 
-    if (areaInfo.status === "fulfilled") this.areaInfo = areaInfo.value || {};
-    else console.error("Failed to load area info", areaInfo.reason);
+    if (hasCache) {
+      this._set(key, cached.data);
+      network.catch((err) =>
+        console.warn(`[Data] refresh failed for ${key}, using cached copy`, err),
+      );
+      return Promise.resolve(cached.data);
+    }
+    return network.catch((err) => {
+      console.error(`[Data] failed to fetch ${key}`, err);
+      return null;
+    });
+  }
+
+  _set(key, data) {
+    if (key === "wgs") this.geojson_wgs = data;
+    else this.geojson_spil = data;
+    this.app.onDataUpdate(key);
   }
 
   get features() {
@@ -633,7 +714,8 @@ class LayerManager {
     this.app = app;
     this.palace = null;
     this.country = null;
-    this._countryPromise = null; // fetch-once guard
+    this._countryPromise = null; // build-once guard
+    this._countryDataPromise = null; // fetch-once guard
     this._panesReady = false;
   }
 
@@ -752,14 +834,25 @@ class LayerManager {
     return this._bindMarkerClick(marker, feature.properties);
   }
 
-  /** Fetched and built once; re-added only if somehow removed. */
+  /** Download the (1.6 MB) outline file early, without building the layer. */
+  prefetchCountryData() {
+    if (!this._countryDataPromise) {
+      this._countryDataPromise = fetchJson(
+        "static/selectedcountryWGS_withbounds.geojson",
+      ).catch((err) => {
+        this._countryDataPromise = null; // allow a retry
+        throw err;
+      });
+    }
+    return this._countryDataPromise;
+  }
+
+  /** Built once on the WGS map, from the (possibly prefetched) data. */
   loadCountryPolygon() {
     if (!this.map) return Promise.resolve();
     if (this._countryPromise) return this._countryPromise;
 
-    this._countryPromise = fetchJson(
-      "static/selectedcountryWGS_withbounds.geojson",
-    )
+    this._countryPromise = this.prefetchCountryData()
       .then((data) => {
         this.country = L.geoJSON(data, {
           pane: "countryPane",
@@ -821,9 +914,9 @@ class UIManager {
 
     this._bindSidebarFooter();
     this._bindDetailPanel();
-    this._bindDropdownOutsideClick();
-    this.populateDropdowns(this.app.dataManager.geojson_wgs);
+    this._bindDropdowns();
     this._bindFilterEvents();
+    // options are filled by populateDropdowns() when palace data arrives
   }
 
   destroy() {
@@ -920,7 +1013,9 @@ class UIManager {
     this.showElement("#data_query_window");
   }
 
-  showAreaInfo(key) {
+  async showAreaInfo(key) {
+    await this.app.dataManager.ready.areaInfo; // usually already resolved
+    if (this.getCountry() !== key) return; // user moved on meanwhile
     const info = this.app.dataManager.areaInfo[key];
     const target = $("#area_info");
     if (!target) return;
@@ -1130,57 +1225,86 @@ class UIManager {
         ),
       ].sort();
 
+    // keep the current selection if this is a refresh (cache -> network)
+    const countrySel = document.getElementById("filter-country");
+    const citySel = document.getElementById("filter-city");
+    const prevCountry = countrySel?.value;
+    const prevCity = citySel?.value;
+    const keepCountry = prevCountry && prevCountry in countryCityMap;
+
     this.fillSelectOptions("filter-country", Object.keys(countryCityMap).sort(), "country");
-    this.fillSelectOptions("filter-city", [], "city");
+    this.fillSelectOptions("filter-city", keepCountry ? this.citiesFor(prevCountry) : [], "city");
+    if (keepCountry) {
+      countrySel.value = prevCountry;
+      if (this.citiesFor(prevCountry).includes(prevCity)) citySel.value = prevCity;
+    }
     this.fillCheckboxes("dropdown-condition", unique("Condition"));
     this.fillCheckboxes("dropdown-typology", unique("Typology"));
   }
 
+  /** Only rewrites the options; may run again when fresh data arrives. */
   fillCheckboxes(id, items) {
     const container = document.getElementById(id);
-    const trigger = container?.querySelector(".dropdown-trigger");
     const menu = container?.querySelector(".dropdown-menu");
-    if (!trigger || !menu) return;
-    const { signal } = this.app;
+    if (!menu) return;
+
+    // keep the user's unchecked boxes when the list is refreshed
+    const unchecked = new Set(
+      Array.from(
+        menu.querySelectorAll('input[type="checkbox"]:not(:checked)'),
+        (cb) => cb.value,
+      ),
+    );
 
     menu.innerHTML = items
       .map(
         (item) => `
         <label class="dropdown-item">
-          <input type="checkbox" name="${id}" value="${escapeAttr(item)}" checked>
+          <input type="checkbox" name="${id}" value="${escapeAttr(item)}" ${unchecked.has(String(item)) ? "" : "checked"}>
           ${item}
         </label>`,
       )
       .join("");
-
-    trigger.addEventListener(
-      "click",
-      (e) => {
-        e.stopPropagation();
-        document.querySelectorAll(".custom-dropdown").forEach((d) => {
-          if (d !== container) d.classList.remove("open");
-        });
-        container.classList.toggle("open");
-      },
-      { signal },
-    );
-
-    menu.addEventListener("click", (e) => e.stopPropagation(), { signal });
-
-    // "change" bubbles from the checkboxes to the container
-    container.addEventListener(
-      "change",
-      () => {
-        const anyChecked = [
-          ...container.querySelectorAll('input[type="checkbox"]'),
-        ].some((i) => i.checked);
-        trigger.classList.toggle("has-selection", anyChecked);
-      },
-      { signal },
-    );
   }
 
-  _bindDropdownOutsideClick() {
+  /** One-time listeners for the custom checkbox dropdowns. */
+  _bindDropdowns() {
+    const { signal } = this.app;
+
+    ["dropdown-condition", "dropdown-typology"].forEach((id) => {
+      const container = document.getElementById(id);
+      const trigger = container?.querySelector(".dropdown-trigger");
+      const menu = container?.querySelector(".dropdown-menu");
+      if (!trigger || !menu) return;
+
+      trigger.addEventListener(
+        "click",
+        (e) => {
+          e.stopPropagation();
+          document.querySelectorAll(".custom-dropdown").forEach((d) => {
+            if (d !== container) d.classList.remove("open");
+          });
+          container.classList.toggle("open");
+        },
+        { signal },
+      );
+
+      menu.addEventListener("click", (e) => e.stopPropagation(), { signal });
+
+      // "change" bubbles from the checkboxes to the container
+      container.addEventListener(
+        "change",
+        () => {
+          const anyChecked = [
+            ...container.querySelectorAll('input[type="checkbox"]'),
+          ].some((i) => i.checked);
+          trigger.classList.toggle("has-selection", anyChecked);
+        },
+        { signal },
+      );
+    });
+
+    // click outside closes every dropdown
     document.addEventListener(
       "click",
       () =>
