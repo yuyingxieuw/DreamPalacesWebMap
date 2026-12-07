@@ -1,21 +1,15 @@
 @font-face {
-  font-family: "Basis";
-  src:
-    url("/fonts/Basis-Regular.woff2") format("woff2"),
-    url("/fonts/Basis-Regular.woff") format("woff");
-  /* url("/fonts/Basis-Regular.otf") format("opentype"); */
+  font-family: "Epilogue";
+  src: url("/fonts/Epilogue-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Basis";
-  src:
-    url("/fonts/Basis-Light.woff2") format("woff2"),
-    url("/fonts/Basis-Light.woff") format("woff");
-  /* url("/fonts/Basis-Regular.otf") format("opentype"); */
-  font-weight: 400;
+  font-family: "Epilogue";
+  src: url("/fonts/Epilogue-Light.ttf") format("truetype");
+  font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
@@ -33,7 +27,7 @@ body {
   margin: 0;
   padding: 0;
   font-size: 16px;
-  font-family: "Space Grotesk", sans-serif;
+  font-family: "Epilogue", sans-serif;
   background-color: black;
 }
 
@@ -46,7 +40,7 @@ body {
 }
 
 #cursor-pointer {
-  font-family: "Basis Grotesque Mono Pro", "Space Grotesk", "Inter", sans-serif;
+  font-family: "Epilogue", sans-serif;
   font-size: 22px;
   font-weight: 500;
   color: #fff;
@@ -143,7 +137,7 @@ body {
   border: none !important;
   box-shadow: none !important;
   color: #fffbfb !important ;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   font-size: 12px;
   padding: 0;
 }

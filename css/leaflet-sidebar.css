@@ -1,21 +1,15 @@
 @font-face {
-  font-family: "Basis";
-  src:
-    url("/fonts/Basis-Regular.woff2") format("woff2"),
-    url("/fonts/Basis-Regular.woff") format("woff");
-  /* url("/fonts/Basis-Regular.otf") format("opentype"); */
+  font-family: "Epilogue";
+  src: url("/fonts/Epilogue-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Basis";
-  src:
-    url("/fonts/Basis-Light.woff2") format("woff2"),
-    url("/fonts/Basis-Light.woff") format("woff");
-  /* url("/fonts/Basis-Regular.otf") format("opentype"); */
-  font-weight: 400;
+  font-family: "Epilogue";
+  src: url("/fonts/Epilogue-Light.ttf") format("truetype");
+  font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
@@ -23,7 +17,7 @@
 :root {
   --primary: #fdf9ed;
   --background: black;
-  --font-family: "Basis", sans-serif;
+  --font-family: "Epilogue", sans-serif;
   --font-weight: 300;
   /* --transition: all 0.3s ease-in-out; */
 }
@@ -342,7 +336,7 @@
   padding-bottom: 5px;
   color: #fdf9ed;
   font-size: 18px;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   text-align: left;
   /* padding-left: 140px; */
   display: block;
@@ -352,7 +346,7 @@
   color: #fdf9ed;
   position: relative;
   display: block;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   font-size: 18px;
   padding-bottom: 5px;
   transform: translateY(5px);
@@ -379,7 +373,7 @@
 #about_map_text {
   width: 550px;
   color: #f0ede7;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   line-height: 1.5;
   letter-spacing: 0.2px;
   font-size: 14px;
@@ -524,7 +518,7 @@
   border: 0.5px solid #fdf9ed;
   border-radius: 4px;
   font-size: 12px;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   text-align: center;
   color: #fdf9ed;
   background: rgba(253, 249, 237, 0.1);
@@ -562,7 +556,7 @@
   border-radius: 4px;
   color: #fdf9ed;
   font-size: 12px;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   text-align: center;
   height: 30px;
   padding: 0 8px;
@@ -608,7 +602,7 @@
   font-size: 12px;
   font-weight: 300;
   line-height: 1.2;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   color: #2f2f2f;
   cursor: pointer;
   white-space: nowrap;
@@ -664,7 +658,7 @@
   border: 0.5px solid #fdf9ed;
   border-radius: 4px;
   font-size: 12px;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   text-align: center;
   color: #fdf9ed;
   background: rgba(253, 249, 237, 0.1);
@@ -706,7 +700,7 @@
   padding-top: 0px;
   font-size: 14px; /* ★ 最大字号 */
   line-height: 1.4; /* 可读性 */
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   color: #fdf9ed;
 }
 
@@ -780,7 +774,7 @@
 
 /* .carousel {
   position: relative;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   font-weight: 300;
 } */
 
@@ -841,7 +835,7 @@
   gap: 40px;
   cursor: pointer;
   font-size: 14px;
-  font-family: "Basis", sans-serif;
+  font-family: "Epilogue", sans-serif;
   color: white;
   padding-bottom: 10px;
   padding-right: 50px;

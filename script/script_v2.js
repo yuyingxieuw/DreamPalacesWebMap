@@ -30,7 +30,15 @@
 // ---------------------------------------------------------------------------
 const API_BASE = "https://dreampalacemapapp.onrender.com/api";
 const SHARE_BASE = "https://www.dreampalaces.co";
+// Detail vector tiles. Once the Cloudflare Worker is deployed, switch to the
+// z/x/y form (one cached request per tile instead of several in a row):
+//   "https://tiles.dreampalaces.co/20260930/{z}/{x}/{y}.mvt"
 const PMTILES_URL = "https://tiles.dreampalaces.co/20260930.pmtiles";
+// Low-zoom base: Natural Earth 1:50m land + lakes + label points, one file
+const BASEMAP_LOW_URL = "static/basemap_low.geojson";
+const DETAIL_MIN_ZOOM = 6; // below this only the base package is drawn
+const BASEMAP_LAND = "#000"; // keep in sync with style.js "earth"
+const BASEMAP_WATER = "#1a1f28"; // keep in sync with style.js "water"
 const YEAR_ALL = 2026; // slider value meaning "all years"
 
 // Spilhaus country keys -> [lat, lon - 20] centroid used when jumping to WGS
@@ -61,28 +69,94 @@ const SPILHAUS_COUNTRY_FILES = Object.keys(COUNTRY_CENTROID);
 
 // Country dropdown value -> WGS bounds to fly to
 const COUNTRY_BOUNDS = {
-  "United States": [[18.906117083243295, -178.1895646025816], [71.30634184200325, 173.3225204004568]],
-  "United Kingdom": [[49.9096133314958, -8.62100175499142], [60.84788642822225, 1.771169466553837]],
-  Brazil: [[-33.74228050026018, -74.01847468748502], [5.26722483595082, -29.31688391775911]],
-  Sudan: [[8.681641793007996, 21.809448692164857], [22.22696487947311, 38.60157311584468]],
-  Nigeria: [[4.278143617801291, 2.671694504906813], [13.880290710589037, 14.668282512267288]],
-  Benin: [[6.213893935008467, 0.760707641992591], [12.399244342089293, 3.837245715051969]],
-  Gabon: [[-3.936856146340286, 8.695567254008084], [2.322495002366744, 14.498990518979234]],
-  Ghana: [[4.737128100805412, -3.261114054113827], [11.162937309248472, 1.185394726987521]],
-  Senegal: [[12.305606598319374, -17.536040818202192], [16.691385387346358, -11.377776244483858]],
-  Togo: [[6.100490607497333, -0.166109171000463], [11.134980370216294, 1.782350708068246]],
-  "Burkina Faso": [[9.39188248875952, -5.52257808504587], [15.079721115192859, 2.390168903967196]],
-  Mozambique: [[-26.860271483717945, 30.214420891608146], [-10.472588808985629, 40.843516472590245]],
-  "South Africa": [[-46.96575287742341, 16.471853065625904], [-22.126451931142256, 37.97779379881331]],
-  Mali: [[10.14005401392276, -12.264130411555783], [24.995064546548846, 4.235637655100812]],
-  Niger: [[11.695773031089407, 0.152941121016115], [23.517351305173506, 15.9703218988023]],
-  "Republic of the Congo": [[-13.459035, 12.2009869], [5.3919312, 31.277423072584575]],
-  "Ivory Coast": [[4.34406159100007, -8.618719847999955], [10.726478170000064, -2.506328083999961]],
-  Mauritanie: [[14.719699999000056, -17.10160000099995], [27.3632, -4.8333]],
-  Tchad: [[7.44107, 13.47348], [23.4975, 24.0]],
-  Zimbabwe: [[-22.397339766412152, 25.21936975617326], [-15.614808045093373, 33.04276819154414]],
-  Cameroun: [[1.655927102853582, 8.501220260606601], [13.079035233789057, 16.187787950453583]],
-  Whole: [[-64.49139289593924, -126.23897198947571], [53.035050923925084, 52.83128783700525]],
+  "United States": [
+    [18.906117083243295, -178.1895646025816],
+    [71.30634184200325, 173.3225204004568],
+  ],
+  "United Kingdom": [
+    [49.9096133314958, -8.62100175499142],
+    [60.84788642822225, 1.771169466553837],
+  ],
+  Brazil: [
+    [-33.74228050026018, -74.01847468748502],
+    [5.26722483595082, -29.31688391775911],
+  ],
+  Sudan: [
+    [8.681641793007996, 21.809448692164857],
+    [22.22696487947311, 38.60157311584468],
+  ],
+  Nigeria: [
+    [4.278143617801291, 2.671694504906813],
+    [13.880290710589037, 14.668282512267288],
+  ],
+  Benin: [
+    [6.213893935008467, 0.760707641992591],
+    [12.399244342089293, 3.837245715051969],
+  ],
+  Gabon: [
+    [-3.936856146340286, 8.695567254008084],
+    [2.322495002366744, 14.498990518979234],
+  ],
+  Ghana: [
+    [4.737128100805412, -3.261114054113827],
+    [11.162937309248472, 1.185394726987521],
+  ],
+  Senegal: [
+    [12.305606598319374, -17.536040818202192],
+    [16.691385387346358, -11.377776244483858],
+  ],
+  Togo: [
+    [6.100490607497333, -0.166109171000463],
+    [11.134980370216294, 1.782350708068246],
+  ],
+  "Burkina Faso": [
+    [9.39188248875952, -5.52257808504587],
+    [15.079721115192859, 2.390168903967196],
+  ],
+  Mozambique: [
+    [-26.860271483717945, 30.214420891608146],
+    [-10.472588808985629, 40.843516472590245],
+  ],
+  "South Africa": [
+    [-46.96575287742341, 16.471853065625904],
+    [-22.126451931142256, 37.97779379881331],
+  ],
+  Mali: [
+    [10.14005401392276, -12.264130411555783],
+    [24.995064546548846, 4.235637655100812],
+  ],
+  Niger: [
+    [11.695773031089407, 0.152941121016115],
+    [23.517351305173506, 15.9703218988023],
+  ],
+  "Republic of the Congo": [
+    [-13.459035, 12.2009869],
+    [5.3919312, 31.277423072584575],
+  ],
+  "Ivory Coast": [
+    [4.34406159100007, -8.618719847999955],
+    [10.726478170000064, -2.506328083999961],
+  ],
+  Mauritanie: [
+    [14.719699999000056, -17.10160000099995],
+    [27.3632, -4.8333],
+  ],
+  Tchad: [
+    [7.44107, 13.47348],
+    [23.4975, 24.0],
+  ],
+  Zimbabwe: [
+    [-22.397339766412152, 25.21936975617326],
+    [-15.614808045093373, 33.04276819154414],
+  ],
+  Cameroun: [
+    [1.655927102853582, 8.501220260606601],
+    [13.079035233789057, 16.187787950453583],
+  ],
+  Whole: [
+    [-64.49139289593924, -126.23897198947571],
+    [53.035050923925084, 52.83128783700525],
+  ],
 };
 
 const EMPIRE_COLOR = {
@@ -159,6 +233,24 @@ const whenIdle = (fn) =>
 
 const $ = (selector) => document.querySelector(selector);
 
+/** Label look matches the style.js country labels. Injected once. */
+function injectBasemapLabelCss() {
+  if (document.getElementById("basemap-label-css")) return;
+  const style = document.createElement("style");
+  style.id = "basemap-label-css";
+  style.textContent = `
+    .basemap-label { background: none; border: none; }
+    .basemap-label span {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      font: 400 15px Epilogue, sans-serif;
+      color: #c8ccd4;
+      text-shadow: 0 0 2px #0a0e14, 0 0 2px #0a0e14, 0 0 3px #0a0e14;
+    }`;
+  document.head.appendChild(style);
+}
+
 // ---------------------------------------------------------------------------
 // App (orchestrator)
 // ---------------------------------------------------------------------------
@@ -191,7 +283,10 @@ class WebMapApp {
     this.mapManager.activate("spilhaus");
 
     // warm up the WGS country outlines while the user looks at Spilhaus
-    whenIdle(() => this.layerManager.prefetchCountryData());
+    whenIdle(() => {
+      this.mapManager.prefetchWgsBase().catch(() => {});
+      this.layerManager.prefetchCountryData().catch(() => {});
+    });
 
     // 4. deep link: the only path that has to wait for palace data
     const slug = parseCinemaSlugFromUrl();
@@ -279,6 +374,7 @@ class MapManager {
     this.spilhausTiles = null;
     this.spilhausCountryLayers = [];
     this.palaceSpil = null;
+    this._wgsBasePromise = null; // low-zoom base package (fetch once)
 
     this.spilhausStart = { center: [-1590000, -14000000], zoom: 2 };
     this.spilhausFocus = { center: [-100, -14000000], zoom: 2 };
@@ -484,6 +580,108 @@ class MapManager {
     this.mapSpilhaus?.getContainer().classList.remove("map-shifted-to-left");
   }
 
+  // ---- WGS basemap: base (one file) + detail (vector tiles) --------------
+
+  /** Download the low-zoom base package once; safe to call early. */
+  prefetchWgsBase() {
+    if (!this._wgsBasePromise) {
+      this._wgsBasePromise = fetchJson(BASEMAP_LOW_URL).catch((err) => {
+        this._wgsBasePromise = null; // allow a retry
+        throw err;
+      });
+    }
+    return this._wgsBasePromise;
+  }
+
+  _addWgsBasemap() {
+    const map = this.mapWgs;
+    // ocean = container background, so there is never a white flash
+    map.getContainer().style.background = BASEMAP_WATER;
+
+    // base sits under the tile pane (200), labels above the outlines (250)
+    const basePane = map.createPane("basemapPane");
+    basePane.style.zIndex = 150;
+    basePane.style.pointerEvents = "none";
+    map.createPane("basemapLabelPane").style.zIndex = 260;
+    map.getPane("basemapLabelPane").style.pointerEvents = "none";
+
+    // detail: roads, water, buildings, places… only from DETAIL_MIN_ZOOM
+    const detail = protomapsL
+      .leafletLayer({
+        url: PMTILES_URL,
+        paintRules: this.darkPaintRules,
+        labelRules: this.labelRules,
+        maxDataZoom: 15, // the archive stops at z15; higher levels overzoom
+        minZoom: DETAIL_MIN_ZOOM,
+        attribution: "© OpenStreetMap · Protomaps · Natural Earth",
+      })
+      .addTo(map);
+
+    // Show the base while detail tiles load, hide it once they cover the
+    // view (base coastlines are generalised and would show at high zoom).
+    const isDetailZoom = () => map.getZoom() >= DETAIL_MIN_ZOOM;
+    const showBase = (on) => (basePane.style.display = on ? "" : "none");
+    detail.on("loading", () => showBase(true));
+    detail.on("load", () => showBase(!isDetailZoom()));
+    map.on("zoomend", () => {
+      if (!isDetailZoom()) showBase(true);
+    });
+
+    this.prefetchWgsBase()
+      .then((data) => this._renderWgsBase(data))
+      .catch((err) => console.error("[WGS] base map failed to load", err));
+  }
+
+  _renderWgsBase(data) {
+    const map = this.mapWgs;
+    const renderer = L.canvas({ pane: "basemapPane", padding: 0.5 });
+
+    L.geoJSON(data, {
+      filter: (f) => f.properties.k !== "label",
+      interactive: false,
+      renderer,
+      style: (f) =>
+        f.properties.k === "lake"
+          ? { stroke: false, fillColor: BASEMAP_WATER, fillOpacity: 1 }
+          : {
+              color: "#3a4250",
+              weight: 0.8,
+              fillColor: BASEMAP_LAND,
+              fillOpacity: 1,
+            },
+    }).addTo(map);
+
+    // labels: the 21 key countries always; the rest only at z5 (as style.js)
+    const keyLabels = L.layerGroup();
+    const otherLabels = L.layerGroup();
+    for (const f of data.features) {
+      if (f.properties.k !== "label") continue;
+      const [lng, lat] = f.geometry.coordinates;
+      const marker = L.marker([lat, lng], {
+        pane: "basemapLabelPane",
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          className: "basemap-label",
+          iconSize: [0, 0],
+          html: `<span>${f.properties.n}</span>`,
+        }),
+      });
+      marker.addTo(f.properties.key ? keyLabels : otherLabels);
+    }
+
+    const syncLabels = () => {
+      const z = map.getZoom();
+      const toggle = (group, on) =>
+        on ? group.addTo(map) : map.removeLayer(group);
+      toggle(keyLabels, z < DETAIL_MIN_ZOOM);
+      toggle(otherLabels, z === DETAIL_MIN_ZOOM - 1);
+    };
+    map.on("zoomend", syncLabels);
+    syncLabels();
+    injectBasemapLabelCss();
+  }
+
   // ---- WGS (lazy) --------------------------------------------------------
 
   _ensureWgsCreated({ center = [0, 0], zoom = this.wgsDefaultZoom } = {}) {
@@ -506,15 +704,7 @@ class MapManager {
       fadeAnimation: true,
     });
 
-    protomapsL
-      .leafletLayer({
-        url: PMTILES_URL,
-        paintRules: this.darkPaintRules,
-        labelRules: this.labelRules,
-        maxDataZoom: 40,
-        attribution: "© OpenStreetMap · Protomaps",
-      })
-      .addTo(this.mapWgs);
+    this._addWgsBasemap();
 
     // one-time WGS wiring (previously re-attached on every switch)
     this.app.wgsStateManager.bind(this.mapWgs);
@@ -547,7 +737,9 @@ class MapManager {
 
     if (opts.center || typeof opts.zoom === "number") {
       const fallback =
-        mode === "spilhaus" ? this.spilhausStart : { zoom: this.wgsDefaultZoom };
+        mode === "spilhaus"
+          ? this.spilhausStart
+          : { zoom: this.wgsDefaultZoom };
       this.setView(opts.center ?? fallback.center, opts.zoom ?? fallback.zoom);
     }
 
@@ -558,10 +750,15 @@ class MapManager {
   enterCountry(countryKey) {
     const center = this.countryCentroid[countryKey];
     if (!center) {
-      console.warn(`[WGS] Missing centroid for ${countryKey}, fallback to [0,0].`);
+      console.warn(
+        `[WGS] Missing centroid for ${countryKey}, fallback to [0,0].`,
+      );
     }
     this.activeCountry = countryKey;
-    this.activate("wgs", { center: center ?? [0, 0], zoom: this.wgsDefaultZoom });
+    this.activate("wgs", {
+      center: center ?? [0, 0],
+      zoom: this.wgsDefaultZoom,
+    });
     this.spilhausToDefault();
     this.app.uiManager.showAreaInfo(countryKey);
   }
@@ -614,8 +811,16 @@ class DataManager {
   /** Kick off all requests in parallel; does not block rendering. */
   start() {
     const isFC = (d) => Array.isArray(d?.features);
-    this.ready.wgs = this._loadCached("wgs", `${API_BASE}/palaces_wgs.geojson`, isFC);
-    this.ready.spil = this._loadCached("spil", `${API_BASE}/palaces_spil.geojson`, isFC);
+    this.ready.wgs = this._loadCached(
+      "wgs",
+      `${API_BASE}/palaces_wgs.geojson`,
+      isFC,
+    );
+    this.ready.spil = this._loadCached(
+      "spil",
+      `${API_BASE}/palaces_spil.geojson`,
+      isFC,
+    );
     this.ready.areaInfo = fetchJson("static/area_info.json")
       .then((d) => (this.areaInfo = d || {}))
       .catch((err) => console.error("Failed to load area info", err));
@@ -646,7 +851,10 @@ class DataManager {
     if (hasCache) {
       this._set(key, cached.data);
       network.catch((err) =>
-        console.warn(`[Data] refresh failed for ${key}, using cached copy`, err),
+        console.warn(
+          `[Data] refresh failed for ${key}, using cached copy`,
+          err,
+        ),
       );
       return Promise.resolve(cached.data);
     }
@@ -667,7 +875,10 @@ class DataManager {
   }
 
   findFeatureBySlug(slug) {
-    const norm = (s) => String(s ?? "").trim().toLowerCase();
+    const norm = (s) =>
+      String(s ?? "")
+        .trim()
+        .toLowerCase();
     const target = norm(slug);
     return (
       this.features.find((f) => {
@@ -986,7 +1197,10 @@ class UIManager {
     on("#about_area", () => this.handleAboutAreaClick());
     on("#about_palace", () => this.handleAboutPalaceClick());
     on("#back", () =>
-      this.app.mapManager.activate("spilhaus", this.app.mapManager.spilhausStart),
+      this.app.mapManager.activate(
+        "spilhaus",
+        this.app.mapManager.spilhausStart,
+      ),
     );
   }
 
@@ -1058,7 +1272,11 @@ class UIManager {
 
         const arrow = e.target.closest(".carousel-arrow");
         if (arrow) {
-          this.shiftCarouselImage(root, arrow.dataset.carousel, arrow.dataset.dir);
+          this.shiftCarouselImage(
+            root,
+            arrow.dataset.carousel,
+            arrow.dataset.dir,
+          );
           return;
         }
 
@@ -1232,11 +1450,20 @@ class UIManager {
     const prevCity = citySel?.value;
     const keepCountry = prevCountry && prevCountry in countryCityMap;
 
-    this.fillSelectOptions("filter-country", Object.keys(countryCityMap).sort(), "country");
-    this.fillSelectOptions("filter-city", keepCountry ? this.citiesFor(prevCountry) : [], "city");
+    this.fillSelectOptions(
+      "filter-country",
+      Object.keys(countryCityMap).sort(),
+      "country",
+    );
+    this.fillSelectOptions(
+      "filter-city",
+      keepCountry ? this.citiesFor(prevCountry) : [],
+      "city",
+    );
     if (keepCountry) {
       countrySel.value = prevCountry;
-      if (this.citiesFor(prevCountry).includes(prevCity)) citySel.value = prevCity;
+      if (this.citiesFor(prevCountry).includes(prevCity))
+        citySel.value = prevCity;
     }
     this.fillCheckboxes("dropdown-condition", unique("Condition"));
     this.fillCheckboxes("dropdown-typology", unique("Typology"));
@@ -1336,7 +1563,9 @@ class UIManager {
     );
 
     ["filter-city", "dropdown-condition", "dropdown-typology"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("change", reload, { signal });
+      document
+        .getElementById(id)
+        ?.addEventListener("change", reload, { signal });
     });
 
     document.getElementById("btn-clean-filter")?.addEventListener(
@@ -1367,7 +1596,9 @@ class UIManager {
       container
         .querySelectorAll('input[type="checkbox"]')
         .forEach((cb) => (cb.checked = true));
-      container.querySelector(".dropdown-trigger")?.classList.add("has-selection");
+      container
+        .querySelector(".dropdown-trigger")
+        ?.classList.add("has-selection");
     });
   }
 
@@ -1376,7 +1607,11 @@ class UIManager {
     const countrySelect = document.getElementById("filter-country");
     if (countrySelect) countrySelect.value = props.Country;
 
-    this.fillSelectOptions("filter-city", this.citiesFor(props.Country), "city");
+    this.fillSelectOptions(
+      "filter-city",
+      this.citiesFor(props.Country),
+      "city",
+    );
     const citySelect = document.getElementById("filter-city");
     if (citySelect) {
       citySelect.classList.remove("inactive");
@@ -1515,4 +1750,6 @@ class WgsStateManager {
 // Boot
 // ---------------------------------------------------------------------------
 const app = new WebMapApp();
-app.initialize().catch((err) => console.error("[App] initialization failed", err));
+app
+  .initialize()
+  .catch((err) => console.error("[App] initialization failed", err));
