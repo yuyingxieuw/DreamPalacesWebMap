@@ -169,3 +169,45 @@ body {
   background-color: #222 !important;
   color: #fff !important;
 }
+
+/* =====================================================================
+   Mobile (< 768px)
+   ===================================================================== */
+@media (max-width: 767px) {
+  /* dvh avoids the jump when the mobile browser bar shows/hides */
+  .map-container {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* sidebar is a bottom sheet on mobile, so don't push the map sideways */
+  .map-shifted-to-left {
+    left: 0 !important;
+    right: 0 !important;
+  }
+
+  #customSearchDropdown {
+    width: 100%;
+    max-width: calc(100vw - 24px);
+    font-size: 16px;
+  }
+
+  #cursor-pointer {
+    font-size: 18px;
+  }
+
+  .country-label {
+    font-size: 11px;
+  }
+
+  /* larger zoom buttons, kept clear of the notch */
+  .leaflet-top.leaflet-right {
+    top: env(safe-area-inset-top, 0px);
+  }
+  .leaflet-control-zoom a {
+    width: 36px !important;
+    height: 36px !important;
+    line-height: 36px !important;
+    font-size: 20px !important;
+  }
+}
