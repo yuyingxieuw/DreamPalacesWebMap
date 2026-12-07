@@ -29,7 +29,7 @@
 // Constants
 // ---------------------------------------------------------------------------
 const API_BASE = "https://dreampalacemapapp.onrender.com/api";
-const SHARE_BASE = "https://www.dreampalaces.co";
+const SHARE_BASE = "https://dream-palaces.webflow.io/";
 // Detail vector tiles. Once the Cloudflare Worker is deployed, switch to the
 // z/x/y form (one cached request per tile instead of several in a row):
 //   "https://tiles.dreampalaces.co/20260930/{z}/{x}/{y}.mvt"
