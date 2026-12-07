@@ -896,65 +896,52 @@
 }
 
 /* =====================================================================
-   Mobile (< 768px): sidebar becomes a bottom sheet
-   - expanded: sheet covers the lower ~62% of the screen
-   - collapsed: a 52px bar at the bottom with the "open" triangle
+   Mobile (< 768px) — follows the constellation filter panel:
+   - collapsed: small box pinned top-left (▶ to open)
+   - open: panel stays on the left and fills the screen, ◀ top-right
+   - one filter per row, 44px touch targets, 28px slider thumb
    ===================================================================== */
 @media (max-width: 767px) {
   .sidebar {
-    top: auto;
+    top: 0;
     bottom: 0;
     left: 0;
-    right: 0;
     width: 100%;
-    height: 62vh;
-    height: 62dvh;
     padding: 0;
-    border-right: none;
-    border-top: 0.5px solid #fdf9ed;
-    border-radius: 14px 14px 0 0;
+    border-right: 0.5px solid #fdf9ed;
     overflow: hidden;
-    transition: height 300ms ease;
+    transition:
+      width 300ms ease,
+      height 300ms ease;
   }
 
+  /* collapsed = 56px box in the top-left corner */
   .sidebar.collapsed {
-    width: 100%;
-    height: calc(52px + env(safe-area-inset-bottom, 0px));
+    width: 56px;
+    height: 56px;
+    bottom: auto;
+    border-bottom: 0.5px solid #fdf9ed;
   }
 
-  /* tab strip → horizontal bar, only visible when collapsed */
   .sidebar-tabs,
   .sidebar-tabs > ul {
-    width: 100%;
-    height: 52px;
-    top: 0;
-    left: 0;
+    width: 56px;
+    height: 56px;
   }
   .sidebar-tabs > ul > li {
-    height: 52px;
+    height: 56px;
   }
   .sidebar-tabs > ul > li > a {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    line-height: 1;
   }
-  .sidebar-tabs > ul > li > a::after {
-    content: "Explore Dream Palaces";
-    color: #fdf9ed;
-    font-family: var(--font-family);
-    font-size: 15px;
-    letter-spacing: 0.3px;
-  }
-  .sidebar:not(.collapsed) .sidebar-tabs {
-    display: none;
-  }
-
-  /* triangle pointing up = open the sheet */
   .triangle-right {
     margin-top: 0;
-    transform: rotate(-90deg);
+  }
+  /* the tab strip is only needed while collapsed */
+  .sidebar:not(.collapsed) .sidebar-tabs {
+    display: none;
   }
 
   .sidebar-left .sidebar-content,
@@ -962,7 +949,7 @@
     left: 0;
     right: 0;
     width: 100%;
-    padding: 0 18px env(safe-area-inset-bottom, 0px);
+    padding: 0 16px env(safe-area-inset-bottom, 0px);
   }
   .sidebar.collapsed > .sidebar-content {
     display: none;
@@ -973,44 +960,34 @@
     min-width: 0;
   }
 
-  /* header: grab handle + triangle pointing down = close the sheet */
+  /* header: ◀ close button top-right, 44px tap area */
   .sidebar-header {
-    justify-content: center;
-    padding: 10px 0 6px;
-    min-height: 34px;
-  }
-  .sidebar-header::before {
-    content: "";
-    width: 40px;
-    height: 4px;
-    border-radius: 2px;
-    background: rgba(253, 249, 237, 0.35);
+    justify-content: flex-end;
+    min-height: 44px;
+    padding: 0;
   }
   .triangle-left {
-    position: absolute;
-    right: 4px;
-    top: 12px;
-    transform: rotate(-90deg);
+    position: relative;
+    margin-right: 14px;
   }
-  /* bigger invisible tap area around the tiny CSS triangles */
   .triangle-left::before,
   .triangle-right::before {
     content: "";
     position: absolute;
-    inset: -16px;
+    inset: -18px;
   }
   .triangle-right {
     position: relative;
   }
 
-  /* level-1 menu (Spilhaus) */
+  /* Spilhaus: title + about text */
   #level_1_menu_group {
     transform: none;
-    align-items: flex-start;
+    align-items: center;
   }
   .level_1_menu {
-    font-size: 17px;
-    margin: 4px 0;
+    font-size: 16px;
+    text-align: center;
   }
   .line {
     width: 100%;
@@ -1018,7 +995,6 @@
     float: none;
     padding: 0;
   }
-
   #spilhaus_sidebar {
     flex: 1;
     min-height: 0;
@@ -1032,47 +1008,51 @@
     line-height: 1.6;
   }
 
-  /* WGS sidebar */
+  /* WGS: intro text centred and smaller, like constellation */
   #wgs_sidebar {
     padding-right: 0;
   }
+  #wgs_sidebar #level_1_menu_group {
+    text-align: center;
+  }
   #wgs_sidebar #level_1_menu_group p,
   #wgs_sidebar #year-display {
-    font-size: 15px !important;
+    font-size: 14px !important;
   }
   #wgs_sidebar #level_1_menu_group p:first-child {
-    margin-bottom: 1rem !important;
+    margin-bottom: 1.2rem !important;
   }
 
-  /* bigger slider thumb for fingers */
+  /* 28px slider thumb for fingers */
   #timeSlider {
-    height: 28px;
+    height: 30px;
   }
   #timeSlider::-webkit-slider-thumb {
-    width: 26px;
-    height: 26px;
-    margin-top: -9.5px;
+    width: 28px;
+    height: 28px;
+    margin-top: -10.5px;
   }
   #timeSlider::-moz-range-thumb {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
 
-  /* filters: 2 columns, reset button full width */
+  /* filters: one per row, full width */
   #filter-card {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 10px;
-    margin-top: 10px;
+    margin-top: 12px;
   }
   #filter-card > div:empty {
     display: none;
   }
   .filter-select,
   .custom-dropdown,
-  .dropdown-trigger {
+  .dropdown-trigger,
+  #btn-clean-filter {
     width: 100%;
-    height: 40px;
-    line-height: 40px;
+    height: 44px;
+    line-height: 44px;
   }
   select.filter-select {
     font-size: 16px; /* stops iOS from zooming in on focus */
@@ -1081,23 +1061,14 @@
     padding: 10px 12px 10px 28px;
     font-size: 14px;
   }
-  #btn-clean-filter {
-    grid-column: 1 / -1;
-    width: 100%;
-    height: 40px;
-    line-height: 40px;
-  }
 
   /* palace detail */
-  #data_query_window {
-    padding-right: 0;
-  }
   #data_query_window h3 {
-    padding-right: 48px; /* keep the title clear of the share button */
+    padding-right: 52px; /* keep the title clear of the share button */
   }
   .share-btn {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
   .carousel {
     position: relative;
@@ -1114,7 +1085,7 @@
   }
   .carousel-arrow {
     top: calc(50% - 10px);
-    padding: 10px 12px;
+    padding: 12px;
   }
   .carousel-arrow.left {
     left: 6px;
@@ -1132,17 +1103,17 @@
   }
   .country-image {
     width: 100%;
-    max-width: 100%;
   }
 
   /* footer menu */
   #level_2_menu_group {
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 4px 6px;
-    font-size: 14px;
+    padding: 4px 4px 6px;
   }
   .level_2_menu {
-    padding: 8px 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

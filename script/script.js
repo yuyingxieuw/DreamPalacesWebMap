@@ -337,11 +337,11 @@ class WebMapApp {
     });
 
     // fly in closer to the exact point, leaving room for the sidebar
-    // (left side on desktop, bottom sheet on mobile)
+    // (on mobile the sidebar is full-screen when open, so no offset)
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
     this.mapManager.mapWgs.flyToBounds(L.latLng(lat, lng).toBounds(1500), {
       paddingTopLeft: isMobile ? [0, 0] : [520, 0],
-      paddingBottomRight: isMobile ? [0, window.innerHeight * 0.62] : [0, 0],
+      paddingBottomRight: [0, 0],
       maxZoom: 30,
     });
 
