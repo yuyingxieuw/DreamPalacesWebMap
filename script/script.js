@@ -543,7 +543,7 @@ class MapManager {
     const polygonYOffset = 1990000;
     const pointStyle = {
       radius: 1,
-      fillColor: "#ffffff",
+      fillColor: "#f0ebe2",
       fillOpacity: 0.9,
       color: "#0044d8ff",
       weight: 0.5,
@@ -1024,8 +1024,8 @@ class LayerManager {
       fillColor: "#4f9cfb",
       color:
         feature.properties.Condition === "Still Standing"
-          ? "#f4f2f2ff"
-          : "#ffffffff",
+          ? "rgba(239, 235, 226, 0.45)"
+          : "rgba(239, 235, 226, 0.45)",
       pane: "palacePane",
     });
     return this._bindMarkerClick(marker, feature.properties);
@@ -1070,10 +1070,10 @@ class LayerManager {
         this.country = L.geoJSON(data, {
           pane: "countryPane",
           style: () => ({
-            color: "#e0e0e0",
+            color: "rgba(239, 235, 226, 0.45)",
             weight: 0.6,
             opacity: 0.6,
-            fillColor: "white",
+            fillColor: "#f0ebe2",
             fillOpacity: 0,
           }),
           onEachFeature: (feature, layer) => {
